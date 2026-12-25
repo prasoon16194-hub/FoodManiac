@@ -95,6 +95,9 @@ app.post('/api/orders/:id/cancel', wrap(async (req, res) => {
     res.json({});
   } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
 }));
+app.get('/api/orders/:id/items', wrap(async (req, res) => res.json(await q(
+  "SELECT i.item_id, LEAST(i.quantity, m.stock) qty FROM order_items i JOIN orders o USING(order_id) JOIN menu_items m USING(item_id) WHERE o.order_id=? AND o.user_id=? AND m.is_active=1 AND m.stock>0",
+  [req.params.id, req.session.user?.id || 0]))));
 app.get('/api/orders/mine', wrap(async (req, res) => res.json(await q('SELECT order_id,total_amount,status,order_date FROM orders WHERE user_id=? ORDER BY order_id DESC', [req.session.user?.id || 0]))));
 // Public tracking: needs ID and phone, so strangers cannot browse orders
 app.get('/api/orders/:id', wrap(async (req, res) => {

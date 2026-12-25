@@ -59,7 +59,7 @@ function App() {
     : html`<p>Your cart is empty. Add a dish from the menu.</p>`)}
   ${page === 'Login' && html`<${Login} run=${run} done=${u => { setUser(u); go(u.role === 'customer' ? 'Menu' : 'Dashboard'); }} />`}
   ${page === 'Track order' && html`<${Track} run=${run} />`}
-  ${page === 'My orders' && html`<${Mine} />`}
+  ${page === 'My orders' && html`<${Mine} reorder=${items => { if (!items.length) return setMsg('Those dishes are not available right now.'); setCart(Object.fromEntries(items.map(i => [i.item_id, i.qty]))); go('Cart'); }} />`}
   ${page === 'Dashboard' && html`<${Admin} run=${run} role=${user?.role} />`}
   ${page === 'Menu' && count > 0 && html`<button className="go float" onClick=${() => go('Cart')}>View cart: ${count} items, ₹${total}</button>`}
   <p className="credit">Photos from Wikimedia Commons: ${PHOTOS.map((p, n) => html`<a key=${p} href=${'https://commons.wikimedia.org/wiki/File:' + p}>${n + 1}</a> `)}</p>
@@ -86,7 +86,7 @@ function Track({ run }) {
     ${input('id', 'Order ID', 'number')}${input('phone', 'Phone used for the order', 'tel')}<button className="go">Track</button></form>
     ${o && html`<div><h3>Order ${o.order_id}, ₹${o.total_amount}</h3><div className="row">${STATUS.map((s, i) => html`<span key=${s} className=${i <= STATUS.indexOf(o.status) ? 'msg' : 'card'}>${s}</span>`)}</div></div>`}</div>`;
 }
-function Mine() {
+function Mine({ reorder }) {
   const [list, setList] = useState([]), [error, setError] = useState('');
   const load = async () => setList(await api('orders/mine'));
   useEffect(() => { load().catch(e => setError(e.message)); }, []);
@@ -98,7 +98,8 @@ function Mine() {
   };
   return html`<div><h2>My orders</h2>${error && html`<p className="msg">${error}</p>`}
     ${list.map(o => html`<div className="card row" key=${o.order_id}><span>Order ${o.order_id}: ₹${o.total_amount}, ${o.status}, ${new Date(o.order_date).toLocaleString()}</span>
-      ${o.status === 'received' && html`<button onClick=${() => cancel(o.order_id)}>Cancel order</button>`}</div>`)}
+          <button onClick=${() => api(`orders/${o.order_id}/items`).then(reorder).catch(e => setError(e.message))}>Reorder</button>
+    ${o.status === 'received' && html`<button onClick=${() => cancel(o.order_id)}>Cancel order</button>`}</div>`)}
     ${!list.length && html`<p>No orders yet.</p>`}</div>`;
 }
 function Admin({ run, role }) {
