@@ -43,22 +43,29 @@ function App() {
   });
   const pages = ['Menu', `Cart (${count})`, 'Track order', ...(!user ? ['Login'] : user.role === 'customer' ? ['My orders'] : ['Dashboard'])];
 
-  return html`<div><nav><b><img src="logo.svg" alt="" width="36" height="36" /> FoodManiac</b>
-    <button aria-label="Switch light or dark theme" onClick=${() => setTheme(theme === 'dark' ? 'light' : 'dark')}>${theme === 'dark' ? '☀️ Light' : '🌙 Dark'}</button>
-    ${pages.map(p => html`<button key=${p} onClick=${() => go(p.startsWith('Cart') ? 'Cart' : p)}>${p}</button>`)}
-    ${user && html`<button onClick=${run(async () => { await api('logout', 'POST'); setUser(null); go('Menu'); })}>Log out ${user.name}</button>`}</nav>
+  return html`<div><nav className="bar">
+    <b onClick=${() => go('Menu')}><img src="logo.svg" alt="" width="36" height="36" /> FoodManiac</b>
+    <div className="links">${['Menu', 'Track order', ...(!user ? [] : user.role === 'customer' ? ['My orders'] : ['Dashboard'])].map(p => html`
+      <button key=${p} className=${page === p ? 'on' : ''} onClick=${() => go(p)}>${p}</button>`)}</div>
+    <div className="actions">
+      <button aria-label="Switch light or dark theme" onClick=${() => setTheme(theme === 'dark' ? 'light' : 'dark')}>${theme === 'dark' ? '☀️' : '🌙'}</button>
+      <button className="go" onClick=${() => go('Cart')}>Cart (${count})</button>
+      ${user ? html`<details><summary>👤 ${user.name.split(' ')[0]}</summary>
+          <button onClick=${run(async () => { await api('logout', 'POST'); setUser(null); go('Menu'); })}>Log out</button></details>`
+        : html`<button onClick=${() => go('Login')}>Log in</button>`}
+    </div></nav>
   <main>${msg && html`<p className="msg" role="status">${msg}</p>`}
-  ${page === 'Menu' && html`<div><${Hero} />
+  ${(page === 'Menu' || page === 'Cart') && html`<div><${Hero} />
     <div className="row">${['All', ...CATS].map(c => html`<button key=${c} className=${cat === c ? 'go' : ''} onClick=${() => setCat(c)}>${c}</button>`)}
     <input placeholder="Search dishes" aria-label="Search dishes" onChange=${e => setFind(e.target.value.toLowerCase())} /></div>
     <div className="grid">${menu.filter(m => (cat === 'All' || m.category === cat) && (m.name + ' ' + m.restaurant).toLowerCase().includes(find)).map(m => html`
       <div className="card" key=${m.item_id}><div className="pic">${m.image ? html`<img src=${m.image} alt=${m.name} />` : ICON[m.category]}</div><h3>${m.name}</h3><p>${m.restaurant}<br /><b>₹${m.price}</b></p>
       <button className="go" disabled=${!m.stock} onClick=${() => pick(m)}>${m.stock ? `Add to cart${cart[m.item_id] ? ` (${cart[m.item_id]})` : ''}` : 'Sold out'}</button></div>`)}</div></div>`}
-  ${page === 'Cart' && (lines.length ? html`<div><h2>Your cart</h2>
+  ${page === 'Cart' && html`<div className="shade" onClick=${() => go('Menu')}></div><aside className="drawer"><button onClick=${() => go('Menu')}>✕ Close</button>${msg && html`<p className="msg">${msg}</p>`}${lines.length ? html`<div><h2>Your cart</h2>
     ${lines.map(m => html`<div className="row" key=${m.item_id}><span>${m.name}, ₹${m.price}</span><button onClick=${() => add(m.item_id, -1)}>−</button>${cart[m.item_id]}<button onClick=${() => add(m.item_id, 1)}>+</button></div>`)}
     <h3>Total: ₹${total} (cash on delivery)</h3>
     <form onSubmit=${order}>${input('name', 'Your name', 'text', details.name || user?.name)}${input('phone', '10-digit phone', 'tel', details.phone)}${input('address', 'Delivery address', 'text', details.address)}<button className="go">Place order</button></form></div>`
-    : html`<p>Your cart is empty. Add a dish from the menu.</p>`)}
+    : html`<p>Your cart is empty. Add a dish from the menu.</p>`}</aside>`}
   ${page === 'Login' && html`<${Login} run=${run} done=${u => { setUser(u); go(u.role === 'customer' ? 'Menu' : 'Dashboard'); }} />`}
   ${page === 'Track order' && html`<${Track} run=${run} />`}
   ${page === 'My orders' && html`<${Mine} reorder=${items => { if (!items.length) return setMsg('Those dishes are not available right now.'); setCart(Object.fromEntries(items.map(i => [i.item_id, i.qty]))); go('Cart'); }} />`}
