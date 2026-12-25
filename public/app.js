@@ -91,9 +91,17 @@ function Login({ run, done }) {
 function Track({ run }) {
   const [o, setO] = useState(null), [url, setUrl] = useState('');
   every(10000, async () => { if (url) setO(await api(url)); }, [url]);
-  return html`<div><h2>Track your order</h2><form onSubmit=${run(async e => { const f = form(e); setO(null); setUrl(''); const u = `orders/${encodeURIComponent(f.id)}?phone=${encodeURIComponent(f.phone)}`; setO(await api(u)); setUrl(u); })}>
-    ${input('id', 'Order ID', 'number')}${input('phone', 'Phone used for the order', 'tel')}<button className="go">Track</button></form>
-    ${o && html`<div><h3>Order ${o.order_id}, ₹${o.total_amount}</h3><div className="row">${STATUS.map((s, i) => html`<span key=${s} className=${i <= STATUS.indexOf(o.status) ? 'msg' : 'card'}>${s}</span>`)}</div></div>`}</div>`;
+  const search = run(async e => {
+    const f = form(e); setO(null); setUrl('');
+    const u = `orders/${encodeURIComponent(f.id)}?phone=${encodeURIComponent(f.phone)}`;
+    setO(await api(u)); setUrl(u);
+  });
+  const step = o ? STATUS.indexOf(o.status) : -1;
+  return html`<div><h2>Track your order</h2>
+    <form onSubmit=${search}>${input('id', 'Order ID', 'number')}${input('phone', 'Phone used for the order', 'tel')}<button className="go">Track</button></form>
+    ${o && html`<div className="card track"><h3>Order ${o.order_id}, ₹${o.total_amount}</h3>
+      ${o.status === 'cancelled' ? html`<p className="msg">This order was cancelled.</p>` : html`<ol className="steps">
+        ${STATUS.map((s, i) => html`<li key=${s} className=${i <= step ? 'done' : ''}><span>${['🧾', '🍳', '🛍️', '✅'][i]}</span>${s}</li>`)}</ol>`}</div>`}</div>`;
 }
 function Mine({ reorder }) {
   const [list, setList] = useState([]), [error, setError] = useState('');
