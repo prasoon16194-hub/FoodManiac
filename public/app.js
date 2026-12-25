@@ -87,10 +87,19 @@ function Track({ run }) {
     ${o && html`<div><h3>Order ${o.order_id}, ₹${o.total_amount}</h3><div className="row">${STATUS.map((s, i) => html`<span key=${s} className=${i <= STATUS.indexOf(o.status) ? 'msg' : 'card'}>${s}</span>`)}</div></div>`}</div>`;
 }
 function Mine() {
-  const [list, setList] = useState([]);
-  useEffect(() => { api('orders/mine').then(setList).catch(() => {}); }, []);
-  every(10000, async () => setList(await api('orders/mine')));
-  return html`<div><h2>My orders</h2>${list.map(o => html`<p className="card" key=${o.order_id}>Order ${o.order_id}: ₹${o.total_amount}, ${o.status}, ${new Date(o.order_date).toLocaleString()}</p>`)}${!list.length && html`<p>No orders yet.</p>`}</div>`;
+  const [list, setList] = useState([]), [error, setError] = useState('');
+  const load = async () => setList(await api('orders/mine'));
+  useEffect(() => { load().catch(e => setError(e.message)); }, []);
+  every(10000, load);
+  const cancel = async id => {
+    if (!confirm('Cancel order ' + id + '?')) return;
+    try { setError(''); await api(`orders/${id}/cancel`, 'POST'); } catch (e) { setError(e.message); }
+    load().catch(() => {});
+  };
+  return html`<div><h2>My orders</h2>${error && html`<p className="msg">${error}</p>`}
+    ${list.map(o => html`<div className="card row" key=${o.order_id}><span>Order ${o.order_id}: ₹${o.total_amount}, ${o.status}, ${new Date(o.order_date).toLocaleString()}</span>
+      ${o.status === 'received' && html`<button onClick=${() => cancel(o.order_id)}>Cancel order</button>`}</div>`)}
+    ${!list.length && html`<p>No orders yet.</p>`}</div>`;
 }
 function Admin({ run, role }) {
   const [d, setD] = useState(null), [edit, setEdit] = useState({});
@@ -106,7 +115,7 @@ function Admin({ run, role }) {
     ${d.partners.length > 0 && html`<h3>Partner restaurants</h3>`}${d.partners.map(p => html`<div className="row card" key=${p.user_id}><span>${p.restaurant} (${p.name}, ${p.phone})</span>
       <button className=${p.approved ? '' : 'go'} onClick=${run(async () => { await api('staff/partners/' + p.user_id, 'PUT', { approved: !p.approved }); await load(); })}>${p.approved ? 'Suspend' : 'Approve'}</button></div>`)}
     <h3>Orders</h3>${d.orders.map(o => html`<div className="card" key=${o.order_id}><b>Order ${o.order_id}</b>: ${o.items}, ₹${o.total_amount}<br />${o.customer_name}, ${o.customer_phone}, ${o.delivery_address}<br />
-      <select value=${o.status} aria-label="Status" onChange=${run(async e => { await api('staff/orders/' + o.order_id, 'PUT', { status: e.target.value }); await load(); })}>${STATUS.map(s => html`<option key=${s}>${s}</option>`)}</select></div>`)}
+      <select disabled=${o.status === 'cancelled'} value=${o.status} aria-label="Status" onChange=${run(async e => { await api('staff/orders/' + o.order_id, 'PUT', { status: e.target.value }); await load(); })}>${(o.status === 'cancelled' ? ['cancelled'] : STATUS).map(s => html`<option key=${s}>${s}</option>`)}</select></div>`)}
     <h3>${edit.item_id ? 'Edit dish' : 'Add a dish'}</h3>
     <form key=${edit.item_id || 'new'} onSubmit=${save}>${input('name', 'Name', 'text', edit.name)}
       <select name="category" defaultValue=${edit.category}>${CATS.map(c => html`<option key=${c}>${c}</option>`)}</select>

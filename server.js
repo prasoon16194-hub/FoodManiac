@@ -83,6 +83,18 @@ app.post('/api/orders', wrap(async (req, res) => {
     await c.commit(); res.json({ orderId: o.insertId });
   } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
 }));
+app.post('/api/orders/:id/cancel', wrap(async (req, res) => {
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [r] = await c.query("UPDATE orders SET status='cancelled' WHERE order_id=? AND user_id=? AND status='received'",
+      [req.params.id, req.session.user?.id || 0]);
+    if (!r.affectedRows) fail('This order can no longer be cancelled');
+    await c.query('UPDATE menu_items m JOIN order_items i USING(item_id) SET m.stock=m.stock+i.quantity WHERE i.order_id=?', [req.params.id]);
+    await c.commit();
+    res.json({});
+  } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
+}));
 app.get('/api/orders/mine', wrap(async (req, res) => res.json(await q('SELECT order_id,total_amount,status,order_date FROM orders WHERE user_id=? ORDER BY order_id DESC', [req.session.user?.id || 0]))));
 // Public tracking: needs ID and phone, so strangers cannot browse orders
 app.get('/api/orders/:id', wrap(async (req, res) => {
@@ -97,13 +109,13 @@ app.get('/api/staff', staff(async (req, res, pid) => {
     orders: await q(`SELECT o.*, GROUP_CONCAT(CONCAT(i.quantity,' x ',m.name) SEPARATOR ', ') items FROM orders o
       JOIN order_items i USING(order_id) JOIN menu_items m USING(item_id) WHERE (? IS NULL OR o.partner_id=?) GROUP BY o.order_id ORDER BY o.order_id DESC LIMIT 100`, p),
     menu: await q('SELECT * FROM menu_items WHERE is_active=1 AND (? IS NULL OR partner_id=?) ORDER BY category,name', p),
-    today: (await q('SELECT COUNT(*) orders, COALESCE(SUM(total_amount),0) sales FROM orders WHERE DATE(order_date)=CURDATE() AND (? IS NULL OR partner_id=?)', p))[0],
+    today: (await q('SELECT COUNT(*) orders, COALESCE(SUM(total_amount),0) sales FROM orders WHERE DATE(order_date)=CURDATE()  AND status<>\'cancelled\' AND (? IS NULL OR partner_id=?)', p))[0],
     partners: pid ? [] : await q("SELECT user_id,restaurant,name,phone,approved FROM users WHERE role='partner' ORDER BY approved,user_id")
   });
 }));
 app.put('/api/staff/orders/:id', staff(async (req, res, pid) => {
   if (!STATUS.includes(req.body.status)) fail('Bad status');
-  await q('UPDATE orders SET status=? WHERE order_id=? AND (? IS NULL OR partner_id=?)', [req.body.status, req.params.id, pid, pid]); res.json({});
+  await q('UPDATE orders SET status=? WHERE order_id=? AND status<>\'cancelled\' AND (? IS NULL OR partner_id=?)', [req.body.status, req.params.id, pid, pid]); res.json({});
 }));
 app.put('/api/staff/partners/:id', staff(async (req, res, pid) => {
   if (pid) fail('Admin only', 403);
@@ -130,6 +142,7 @@ async function init() {
       [['Sweet Lassi',70],['Masala Chai',30]]];
     await q('INSERT INTO menu_items(name,category,price,stock) VALUES ?', [seed.flatMap((l, i) => l.map(([n, p]) => [n, CATS[i], p, 50]))]);
   }
+    await q("ALTER TABLE orders MODIFY status ENUM('received','cooking','ready','delivered','cancelled') DEFAULT 'received'");
   if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD)
     await q("INSERT IGNORE INTO users(name,phone,email,password,role) VALUES('Admin','9999999999',?,?,'admin')", [env.ADMIN_EMAIL.toLowerCase(), await bcrypt.hash(env.ADMIN_PASSWORD, 10)]);
   app.listen(env.PORT || 3000, () => console.log('Running on port ' + (env.PORT || 3000)));
