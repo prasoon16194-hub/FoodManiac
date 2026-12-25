@@ -115,7 +115,11 @@ function Admin({ run, role }) {
   return html`<div><h2>${role === 'admin' ? 'Admin dashboard' : 'Restaurant dashboard'}</h2><p>Today: ${d.today.orders} orders, ₹${d.today.sales} in sales</p><button onClick=${load}>Refresh</button>
     ${d.partners.length > 0 && html`<h3>Partner restaurants</h3>`}${d.partners.map(p => html`<div className="row card" key=${p.user_id}><span>${p.restaurant} (${p.name}, ${p.phone})</span>
       <button className=${p.approved ? '' : 'go'} onClick=${run(async () => { await api('staff/partners/' + p.user_id, 'PUT', { approved: !p.approved }); await load(); })}>${p.approved ? 'Suspend' : 'Approve'}</button></div>`)}
-    <h3>Orders</h3>${d.orders.map(o => html`<div className="card" key=${o.order_id}><b>Order ${o.order_id}</b>: ${o.items}, ₹${o.total_amount}<br />${o.customer_name}, ${o.customer_phone}, ${o.delivery_address}<br />
+        <h3>Top-selling dishes</h3>
+    ${!d.top.length && html`<p>No sales yet.</p>`}
+    ${d.top.map(t => html`<div key=${t.name} style=${{ margin: '10px 0' }}>${t.name}: ${t.sold} sold
+      <div style=${{ height: '10px', borderRadius: '5px', background: 'var(--accent)', width: (t.sold / d.top[0].sold * 100) + '%' }}></div></div>`)}
+      <h3>Orders</h3>${d.orders.map(o => html`<div className="card" key=${o.order_id}><b>Order ${o.order_id}</b>: ${o.items}, ₹${o.total_amount}<br />${o.customer_name}, ${o.customer_phone}, ${o.delivery_address}<br />
       <select disabled=${o.status === 'cancelled'} value=${o.status} aria-label="Status" onChange=${run(async e => { await api('staff/orders/' + o.order_id, 'PUT', { status: e.target.value }); await load(); })}>${(o.status === 'cancelled' ? ['cancelled'] : STATUS).map(s => html`<option key=${s}>${s}</option>`)}</select></div>`)}
     <h3>${edit.item_id ? 'Edit dish' : 'Add a dish'}</h3>
     <form key=${edit.item_id || 'new'} onSubmit=${save}>${input('name', 'Name', 'text', edit.name)}

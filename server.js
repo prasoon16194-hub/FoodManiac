@@ -112,6 +112,8 @@ app.get('/api/staff', staff(async (req, res, pid) => {
     orders: await q(`SELECT o.*, GROUP_CONCAT(CONCAT(i.quantity,' x ',m.name) SEPARATOR ', ') items FROM orders o
       JOIN order_items i USING(order_id) JOIN menu_items m USING(item_id) WHERE (? IS NULL OR o.partner_id=?) GROUP BY o.order_id ORDER BY o.order_id DESC LIMIT 100`, p),
     menu: await q('SELECT * FROM menu_items WHERE is_active=1 AND (? IS NULL OR partner_id=?) ORDER BY category,name', p),
+        top: await q(`SELECT m.name, SUM(i.quantity) sold FROM order_items i JOIN orders o USING(order_id) JOIN menu_items m USING(item_id)
+      WHERE o.status<>'cancelled' AND (? IS NULL OR o.partner_id=?) GROUP BY m.item_id, m.name ORDER BY sold DESC LIMIT 5`, p),
     today: (await q('SELECT COUNT(*) orders, COALESCE(SUM(total_amount),0) sales FROM orders WHERE DATE(order_date)=CURDATE()  AND status<>\'cancelled\' AND (? IS NULL OR partner_id=?)', p))[0],
     partners: pid ? [] : await q("SELECT user_id,restaurant,name,phone,approved FROM users WHERE role='partner' ORDER BY approved,user_id")
   });
