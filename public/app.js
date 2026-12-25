@@ -34,9 +34,11 @@ function App() {
   const add = (id, n) => setCart(c => { const x = { ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + n)) }; if (!x[id]) delete x[id]; return x; });
   const lines = menu.filter(m => cart[m.item_id]), total = lines.reduce((s, m) => s + m.price * cart[m.item_id], 0);
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
-
+  let details = {};
+  try { details = JSON.parse(localStorage.getItem('details' + user?.id)) || {}; } catch {}
   const order = run(async e => {
     const r = await api('orders', 'POST', { ...form(e), items: lines.map(m => ({ id: m.item_id, qty: cart[m.item_id] })) });
+        if (user) try { localStorage.setItem('details' + user.id, JSON.stringify(form(e))); } catch {}
     setCart({}); load(); setMsg(`Order placed. Your order ID is ${r.orderId}. Track it with your phone number.`);
   });
   const pages = ['Menu', `Cart (${count})`, 'Track order', ...(!user ? ['Login'] : user.role === 'customer' ? ['My orders'] : ['Dashboard'])];
@@ -55,7 +57,7 @@ function App() {
   ${page === 'Cart' && (lines.length ? html`<div><h2>Your cart</h2>
     ${lines.map(m => html`<div className="row" key=${m.item_id}><span>${m.name}, ₹${m.price}</span><button onClick=${() => add(m.item_id, -1)}>−</button>${cart[m.item_id]}<button onClick=${() => add(m.item_id, 1)}>+</button></div>`)}
     <h3>Total: ₹${total} (cash on delivery)</h3>
-    <form onSubmit=${order}>${input('name', 'Your name', 'text', user?.name)}${input('phone', '10-digit phone', 'tel')}${input('address', 'Delivery address')}<button className="go">Place order</button></form></div>`
+    <form onSubmit=${order}>${input('name', 'Your name', 'text', details.name || user?.name)}${input('phone', '10-digit phone', 'tel', details.phone)}${input('address', 'Delivery address', 'text', details.address)}<button className="go">Place order</button></form></div>`
     : html`<p>Your cart is empty. Add a dish from the menu.</p>`)}
   ${page === 'Login' && html`<${Login} run=${run} done=${u => { setUser(u); go(u.role === 'customer' ? 'Menu' : 'Dashboard'); }} />`}
   ${page === 'Track order' && html`<${Track} run=${run} />`}
