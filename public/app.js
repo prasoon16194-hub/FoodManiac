@@ -41,7 +41,7 @@ function App() {
   });
   const pages = ['Menu', `Cart (${count})`, 'Track order', ...(!user ? ['Login'] : user.role === 'customer' ? ['My orders'] : ['Dashboard'])];
 
-  return html`<div><nav><b>🍽️ FoodManiac</b>
+  return html`<div><nav><b><img src="logo.svg" alt="" width="36" height="36" /> FoodManiac</b>
     <button aria-label="Switch light or dark theme" onClick=${() => setTheme(theme === 'dark' ? 'light' : 'dark')}>${theme === 'dark' ? '☀️ Light' : '🌙 Dark'}</button>
     ${pages.map(p => html`<button key=${p} onClick=${() => go(p.startsWith('Cart') ? 'Cart' : p)}>${p}</button>`)}
     ${user && html`<button onClick=${run(async () => { await api('logout', 'POST'); setUser(null); go('Menu'); })}>Log out ${user.name}</button>`}</nav>
