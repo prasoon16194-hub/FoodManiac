@@ -1,7 +1,7 @@
 # FoodManiac
 Online food ordering system built with React, Express and MySQL.
 
-**Live demo:** _add your link_
+**Live demo:**(https://maniacfood.netlify.app/)
 
 ## Features
 Menu with categories and search, cart, guest checkout, customer accounts, order history, order tracking,
